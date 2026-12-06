@@ -30,17 +30,86 @@ TOPICS = [
 ]
 
 # ==========================================
-# 2. AI SCRIPT GENERATOR (Keep your Agent Chain exactly as it is)
+# 2. THE MULTI-AGENT CHAIN (GROQ)
 # ==========================================
-# [PASTE YOUR get_script FUNCTION HERE]
+def call_groq_agent(system_prompt, user_prompt, api_key, is_json=False):
+    url = "https://api.groq.com/openai/v1/chat/completions"
+    headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
+    
+    payload = {
+        "model": "llama3-70b-8192",
+        "messages": [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_prompt}
+        ],
+        "temperature": 0.7
+    }
+    if is_json:
+        payload["response_format"] = {"type": "json_object"}
+
+    try:
+        res = requests.post(url, headers=headers, json=payload, timeout=20)
+        res.raise_for_status()
+        return res.json()["choices"][0]["message"]["content"]
+    except Exception as e:
+        print(f"Agent API Error: {e}")
+        return None
+
+def get_script(api_key):
+    fallback = random.choice(TOPICS)
+    
+    if not api_key:
+        print("No GROQ_API_KEY provided. Using fallback script.")
+        return fallback
+
+    print("🤖 Starting Agent Chain...")
+    
+    # --- AGENT 1: THE STRATEGIST ---
+    topic = random.choice(["BMI Calculator", "EMI Calculator", "Percentage Calculator"])
+    strategist_system = "You are a genius ad strategist. You find the emotional 'purpose' behind boring math tools. Keep your response under 3 sentences."
+    strategist_user = f"Create a strategy for a 10-second Instagram Reel ad for the {topic} on HumpyCalculator.com. How do we make the user feel relieved or empowered?"
+    
+    strategy = call_groq_agent(strategist_system, strategist_user, api_key)
+    if not strategy:
+        print("Strategist failed. Using fallback.")
+        return fallback
+        
+    print(f"🧠 Strategist Agent: {strategy}")
+
+    # --- AGENT 2: THE COPYWRITER ---
+    copywriter_system = """You are an expert ad copywriter. You output ONLY valid JSON. 
+    The JSON must have these keys exactly: "hook" (max 5 words, text on screen), "calc" (the calculator name), "input1" (a realistic number), "input2" (a realistic number), "result" (the calculated answer)."""
+    
+    copywriter_user = f"Using this strategy: '{strategy}', write the JSON for the {topic} video ad."
+    
+    json_script = call_groq_agent(copywriter_system, copywriter_user, api_key, is_json=True)
+    
+    if json_script:
+        try:
+            final_script = json.loads(json_script)
+            print(f"✍️ Copywriter Agent: {final_script}")
+            return final_script
+        except Exception as e:
+            print(f"Agent JSON Parsing Error: {e}")
+            return fallback
+    else:
+        print("Copywriter failed. Using fallback.")
+        return fallback
 
 # ==========================================
-# 3. VOICE GENERATOR (Keep exactly as it is)
+# 3. VOICE GENERATOR
 # ==========================================
-# [PASTE YOUR generate_voice FUNCTION HERE]
+async def generate_voice(text, output_path):
+    try:
+        import edge_tts
+        communicate = edge_tts.Communicate(text, "en-US-AriaNeural", rate="+15%")
+        await communicate.save(str(output_path))
+    except Exception as e:
+        print(f"TTS Error: {e}. Creating silent audio.")
+        subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo", "-t", "12", str(output_path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 # ==========================================
-# 4. HTML VIDEO TEMPLATE (Optimized for Speed)
+# 4. HTML VIDEO TEMPLATE (Fast Rendering)
 # ==========================================
 def build_html(script):
     html = f"""
@@ -54,24 +123,19 @@ def build_html(script):
             
             #canvas {{ width: 100%; height: 100%; position: relative; display: flex; align-items: center; justify-content: center; }}
             
-            /* Very fast gradient, no blur */
             .glow {{ position: absolute; width: 1200px; height: 1200px; background: radial-gradient(circle, rgba(122,28,46,0.4) 0%, transparent 60%); }}
             
-            /* Removed text-shadow to save CPU */
             .hook {{ position: absolute; top: 15%; width: 100%; text-align: center; font-size: 85px; font-weight: 900; color: #fff; line-height: 1.2; padding: 0 50px; opacity: 0; transform: translateY(30px); }}
             
-            /* Lighter phone border */
             .phone {{ 
                 position: relative; width: 480px; height: 960px; background: #000; border-radius: 60px; 
                 border: 12px solid #333; opacity: 0; transform: scale(0.8) translateY(100px); z-index: 10;
             }}
             .screen {{ width: 100%; height: 100%; background: {THEME['bg']}; border-radius: 48px; overflow: hidden; position: relative; }}
             
-            /* Browser Bar */
             .browser {{ height: 65px; background: #fff; display: flex; align-items: center; padding: 0 20px; }}
             .url {{ flex: 1; height: 40px; background: #eee; border-radius: 20px; font-size: 18px; display: flex; align-items: center; padding-left: 20px; color: #333; font-weight: 600; }}
             
-            /* Website Content */
             .web {{ padding: 30px; display: flex; flex-direction: column; gap: 20px; }}
             .web h1 {{ font-size: 32px; color: {THEME['primary']}; text-align: center; font-weight: 800; line-height: 1.2; }}
             
@@ -84,18 +148,15 @@ def build_html(script):
             
             .btn {{ width: 100%; height: 70px; background: {THEME['primary']}; color: #fff; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 800; margin-top: 20px; }}
             
-            /* Result Popup */
             .result-pop {{ position: absolute; bottom: 60px; left: 30px; right: 30px; background: #fff; border-radius: 24px; padding: 40px; text-align: center; opacity: 0; transform: translateY(50px); border: 3px solid {THEME['accent']}; }}
             .result-pop h2 {{ color: {THEME['accent']}; font-size: 18px; text-transform: uppercase; letter-spacing: 2px; margin-bottom: 10px; }}
             .result-pop .number {{ font-size: 65px; font-weight: 900; color: {THEME['text']}; }}
             
-            /* CTA Scene */
             .cta {{ position: absolute; inset: 0; background: {THEME['primary']}; display: flex; flex-direction: column; align-items: center; justify-content: center; opacity: 0; z-index: 20; }}
             .cta h2 {{ color: #fff; font-size: 70px; font-weight: 900; margin-bottom: 30px; }}
             .cta .btn-cta {{ background: #fff; color: {THEME['primary']}; padding: 25px 50px; border-radius: 50px; font-size: 36px; font-weight: 800; }}
             .cta p {{ color: rgba(255,255,255,0.8); margin-top: 30px; font-size: 28px; }}
             
-            /* Cursor */
             .cursor {{ position: absolute; width: 50px; height: 50px; background: rgba(0,0,0,0.5); border: 3px solid white; border-radius: 50%; opacity: 0; z-index: 100; transform: translate(-50%, -50%); }}
         </style>
         <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
@@ -180,7 +241,7 @@ def render_video(html, output_file, audio_file):
         
     from playwright.sync_api import sync_playwright
     
-    fps = 24 # 24fps is standard for social media and much faster to render
+    fps = 24 
     frames = 12 * fps 
     
     ff = subprocess.Popen([
@@ -198,11 +259,10 @@ def render_video(html, output_file, audio_file):
         start_time = time.time()
         for f in range(frames):
             page.evaluate(f"gsap.globalTimeline.time({f / fps})")
-            # Lower JPEG quality slightly, it's invisible to the eye but renders 3x faster
             frame_bytes = page.screenshot(type="jpeg", quality=75)
             ff.stdin.write(frame_bytes)
             
-            if f % 72 == 0: # Print every 3 seconds
+            if f % 72 == 0:
                 print(f"Rendered {f}/{frames} frames ({(time.time() - start_time):.1f}s)")
             
         browser.close()
@@ -216,7 +276,6 @@ def render_video(html, output_file, audio_file):
 def main():
     print("Starting Ad Generator...")
     
-    # USE GROQ KEY HERE
     api_key = os.environ.get("GROQ_API_KEY") 
     
     script = get_script(api_key)
