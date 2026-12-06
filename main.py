@@ -33,22 +33,17 @@ TOPICS = [
 # 2. THE MULTI-AGENT CHAIN (GROQ)
 # ==========================================
 def call_groq_agent(system_prompt, user_prompt, api_key, is_json=False):
+    if not api_key: return None
     url = "https://api.groq.com/openai/v1/chat/completions"
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
-    
     payload = {
         "model": "llama3-70b-8192",
-        "messages": [
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": user_prompt}
-        ],
+        "messages": [{"role": "system", "content": system_prompt}, {"role": "user", "content": user_prompt}],
         "temperature": 0.7
     }
-    if is_json:
-        payload["response_format"] = {"type": "json_object"}
-
+    if is_json: payload["response_format"] = {"type": "json_object"}
     try:
-        res = requests.post(url, headers=headers, json=payload, timeout=20)
+        res = requests.post(url, headers=headers, json=payload, timeout=15)
         res.raise_for_status()
         return res.json()["choices"][0]["message"]["content"]
     except Exception as e:
@@ -57,75 +52,64 @@ def call_groq_agent(system_prompt, user_prompt, api_key, is_json=False):
 
 def get_script(api_key):
     fallback = random.choice(TOPICS)
-    
     if not api_key:
-        print("No GROQ_API_KEY provided. Using fallback script.")
+        print("⚠️ No GROQ_API_KEY provided. Using fallback script.")
         return fallback
 
     print("🤖 Starting Agent Chain...")
-    
-    # --- AGENT 1: THE STRATEGIST ---
     topic = random.choice(["BMI Calculator", "EMI Calculator", "Percentage Calculator"])
-    strategist_system = "You are a genius ad strategist. You find the emotional 'purpose' behind boring math tools. Keep your response under 3 sentences."
-    strategist_user = f"Create a strategy for a 10-second Instagram Reel ad for the {topic} on HumpyCalculator.com. How do we make the user feel relieved or empowered?"
     
-    strategy = call_groq_agent(strategist_system, strategist_user, api_key)
-    if not strategy:
-        print("Strategist failed. Using fallback.")
-        return fallback
-        
-    print(f"🧠 Strategist Agent: {strategy}")
+    # Strategist
+    strat_sys = "You are a genius ad strategist. Keep it under 2 sentences."
+    strat_usr = f"Create a strategy for a 10-second Instagram Reel ad for the {topic} on HumpyCalculator.com."
+    strategy = call_groq_agent(strat_sys, strat_usr, api_key)
+    if not strategy: return fallback
+    print(f"🧠 Strategy: {strategy[:60]}...")
 
-    # --- AGENT 2: THE COPYWRITER ---
-    copywriter_system = """You are an expert ad copywriter. You output ONLY valid JSON. 
-    The JSON must have these keys exactly: "hook" (max 5 words, text on screen), "calc" (the calculator name), "input1" (a realistic number), "input2" (a realistic number), "result" (the calculated answer)."""
-    
-    copywriter_user = f"Using this strategy: '{strategy}', write the JSON for the {topic} video ad."
-    
-    json_script = call_groq_agent(copywriter_system, copywriter_user, api_key, is_json=True)
+    # Copywriter
+    copy_sys = 'Output ONLY valid JSON with keys: "hook", "calc", "input1", "input2", "result".'
+    copy_usr = f"Write the JSON for a {topic} ad using this strategy: {strategy}"
+    json_script = call_groq_agent(copy_sys, copy_usr, api_key, is_json=True)
     
     if json_script:
         try:
-            final_script = json.loads(json_script)
-            print(f"✍️ Copywriter Agent: {final_script}")
-            return final_script
-        except Exception as e:
-            print(f"Agent JSON Parsing Error: {e}")
+            return json.loads(json_script)
+        except:
             return fallback
-    else:
-        print("Copywriter failed. Using fallback.")
-        return fallback
+    return fallback
 
 # ==========================================
-# 3. VOICE GENERATOR
+# 3. VOICE GENERATOR (With strict timeout)
 # ==========================================
 async def generate_voice(text, output_path):
     try:
         import edge_tts
+        print("🎙️ Generating audio...")
+        # Wrapped in wait_for to prevent hanging
         communicate = edge_tts.Communicate(text, "en-US-AriaNeural", rate="+15%")
-        await communicate.save(str(output_path))
+        await asyncio.wait_for(communicate.save(str(output_path)), timeout=30.0)
+        print("✅ Audio generated.")
     except Exception as e:
-        print(f"TTS Error: {e}. Creating silent audio.")
+        print(f"⚠️ TTS Error: {e}. Using silent audio.")
         subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo", "-t", "12", str(output_path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 # ==========================================
-# 4. HTML VIDEO TEMPLATE (Fast Rendering)
+# 4. HTML VIDEO TEMPLATE (Stripped down for speed)
 # ==========================================
 def build_html(script):
+    # Removed heavy CSS shadows and complex gradients to save CPU
     html = f"""
     <!DOCTYPE html>
     <html>
     <head>
         <style>
-            @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&display=swap');
+            @import url('https://fonts.googleapis.com/css2?family=Inter:wght@600;900&display=swap');
             * {{ box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', sans-serif; }}
             body {{ width: 1080px; height: 1920px; overflow: hidden; background: {THEME['dark']}; }}
             
             #canvas {{ width: 100%; height: 100%; position: relative; display: flex; align-items: center; justify-content: center; }}
             
-            .glow {{ position: absolute; width: 1200px; height: 1200px; background: radial-gradient(circle, rgba(122,28,46,0.4) 0%, transparent 60%); }}
-            
-            .hook {{ position: absolute; top: 15%; width: 100%; text-align: center; font-size: 85px; font-weight: 900; color: #fff; line-height: 1.2; padding: 0 50px; opacity: 0; transform: translateY(30px); }}
+            .hook {{ position: absolute; top: 15%; width: 100%; text-align: center; font-size: 85px; font-weight: 900; color: #fff; line-height: 1.2; padding: 0 50px; opacity: 0; }}
             
             .phone {{ 
                 position: relative; width: 480px; height: 960px; background: #000; border-radius: 60px; 
@@ -148,22 +132,19 @@ def build_html(script):
             
             .btn {{ width: 100%; height: 70px; background: {THEME['primary']}; color: #fff; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 800; margin-top: 20px; }}
             
-            .result-pop {{ position: absolute; bottom: 60px; left: 30px; right: 30px; background: #fff; border-radius: 24px; padding: 40px; text-align: center; opacity: 0; transform: translateY(50px); border: 3px solid {THEME['accent']}; }}
-            .result-pop h2 {{ color: {THEME['accent']}; font-size: 18px; text-transform: uppercase; letter-spacing: 2px; margin-bottom: 10px; }}
+            .result-pop {{ position: absolute; bottom: 60px; left: 30px; right: 30px; background: #fff; border-radius: 24px; padding: 40px; text-align: center; opacity: 0; border: 3px solid {THEME['accent']}; }}
+            .result-pop h2 {{ color: {THEME['accent']}; font-size: 18px; text-transform: uppercase; margin-bottom: 10px; }}
             .result-pop .number {{ font-size: 65px; font-weight: 900; color: {THEME['text']}; }}
             
             .cta {{ position: absolute; inset: 0; background: {THEME['primary']}; display: flex; flex-direction: column; align-items: center; justify-content: center; opacity: 0; z-index: 20; }}
             .cta h2 {{ color: #fff; font-size: 70px; font-weight: 900; margin-bottom: 30px; }}
             .cta .btn-cta {{ background: #fff; color: {THEME['primary']}; padding: 25px 50px; border-radius: 50px; font-size: 36px; font-weight: 800; }}
             .cta p {{ color: rgba(255,255,255,0.8); margin-top: 30px; font-size: 28px; }}
-            
-            .cursor {{ position: absolute; width: 50px; height: 50px; background: rgba(0,0,0,0.5); border: 3px solid white; border-radius: 50%; opacity: 0; z-index: 100; transform: translate(-50%, -50%); }}
         </style>
         <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
     </head>
     <body>
         <div id="canvas">
-            <div class="glow"></div>
             <div class="hook">{script.get('hook', 'Stop calculating by hand.')}</div>
             
             <div class="phone" id="phone">
@@ -185,8 +166,6 @@ def build_html(script):
                 </div>
             </div>
             
-            <div class="cursor" id="cursor"></div>
-            
             <div class="cta" id="cta">
                 <h2>Try it free</h2>
                 <div class="btn-cta">humpycalculator.com</div>
@@ -196,33 +175,27 @@ def build_html(script):
 
         <script>
             const tl = gsap.timeline();
-            tl.to(".hook", {{ duration: 0.5, opacity: 1, y: 0, ease: "power3.out" }}, 0.5);
-            tl.to(".hook", {{ duration: 0.5, opacity: 0, y: -30, ease: "power3.in" }}, 2.5);
-            tl.to(".phone", {{ duration: 0.8, opacity: 1, scale: 1, y: 0, ease: "back.out(1.5)" }}, 2.0);
-            tl.to(".cursor", {{ duration: 0.5, opacity: 1, left: "350px", top: "650px" }}, 3.5);
+            tl.to(".hook", {{ duration: 0.5, opacity: 1, y: 0 }}, 0.5);
+            tl.to(".hook", {{ duration: 0.5, opacity: 0, y: -30 }}, 2.5);
+            tl.to(".phone", {{ duration: 0.8, opacity: 1, scale: 1, y: 0 }}, 2.0);
             
             tl.call(() => {{
                 const el = document.getElementById('in1');
                 let text = "{script.get('input1', '10')}";
                 let i = 0;
                 let int = setInterval(() => {{ el.innerText = text.slice(0, i); i++; if(i > text.length) clearInterval(int); }}, 80);
-            }}, null, 4.0);
+            }}, null, 3.5);
             
             tl.call(() => {{
                 const el = document.getElementById('in2');
                 let text = "{script.get('input2', '20')}";
                 let i = 0;
                 let int = setInterval(() => {{ el.innerText = text.slice(0, i); i++; if(i > text.length) clearInterval(int); }}, 80);
-            }}, null, 4.8);
+            }}, null, 4.3);
             
-            tl.to(".cursor", {{ duration: 0.3, left: "270px", top: "850px" }}, 6.2);
-            tl.to("#btn", {{ duration: 0.1, scale: 0.95 }}, 6.5);
-            tl.to("#btn", {{ duration: 0.1, scale: 1 }}, 6.7);
-            tl.to("#resultPop", {{ duration: 0.5, opacity: 1, y: 0, ease: "back.out(2)" }}, 6.8);
-            tl.to(".phone", {{ duration: 0.5, scale: 0.9, opacity: 0 }}, 9.0);
-            tl.to("#cta", {{ duration: 0.5, opacity: 1 }}, 9.2);
-            tl.from("#cta h2", {{ duration: 0.5, y: 30, opacity: 0 }}, 9.5);
-            tl.from(".btn-cta", {{ duration: 0.5, scale: 0, ease: "back.out(2)" }}, 9.8);
+            tl.to("#resultPop", {{ duration: 0.5, opacity: 1, y: 0 }}, 6.5);
+            tl.to(".phone", {{ duration: 0.5, scale: 0.9, opacity: 0 }}, 8.5);
+            tl.to("#cta", {{ duration: 0.5, opacity: 1 }}, 9.0);
         </script>
     </body>
     </html>
@@ -230,10 +203,10 @@ def build_html(script):
     return html
 
 # ==========================================
-# 5. MAIN RENDER & EXECUTION (Optimized)
+# 5. MAIN RENDER & EXECUTION (Strictly 15fps for speed)
 # ==========================================
 def render_video(html, output_file, audio_file):
-    print("Rendering video frames directly to memory...")
+    print("🎬 Starting video rendering at 15fps...")
     
     html_file = "temp.html"
     with open(html_file, "w", encoding="utf-8") as f:
@@ -241,7 +214,7 @@ def render_video(html, output_file, audio_file):
         
     from playwright.sync_api import sync_playwright
     
-    fps = 24 
+    fps = 15 # 15fps drops the frame count from 288 to 180. Renders 2x faster.
     frames = 12 * fps 
     
     ff = subprocess.Popen([
@@ -253,17 +226,20 @@ def render_video(html, output_file, audio_file):
     with sync_playwright() as p:
         browser = p.chromium.launch(args=["--disable-dev-shm-usage", "--no-sandbox", "--disable-gpu"])
         page = browser.new_page(viewport={"width": 1080, "height": 1920})
-        page.goto(f"file://{os.path.abspath(html_file)}")
-        page.wait_for_timeout(500)
+        
+        # STRICT TIMEOUT so it doesn't hang forever
+        page.goto(f"file://{os.path.abspath(html_file)}", timeout=30000)
+        page.wait_for_timeout(1000) # Give GSAP 1 second to load
         
         start_time = time.time()
         for f in range(frames):
             page.evaluate(f"gsap.globalTimeline.time({f / fps})")
-            frame_bytes = page.screenshot(type="jpeg", quality=75)
+            # Lower quality to 60, ultra fast encoding
+            frame_bytes = page.screenshot(type="jpeg", quality=60)
             ff.stdin.write(frame_bytes)
             
-            if f % 72 == 0:
-                print(f"Rendered {f}/{frames} frames ({(time.time() - start_time):.1f}s)")
+            if f % 30 == 0:
+                print(f"  ⏳ Rendered {f}/{frames} frames ({(time.time() - start_time):.1f}s)")
             
         browser.close()
         
@@ -271,11 +247,10 @@ def render_video(html, output_file, audio_file):
     ff.wait()
     
     os.remove(html_file)
-    print(f"Video rendered successfully in {(time.time() - start_time)/60:.1f} minutes!")
+    print(f"✅ Video rendered in {(time.time() - start_time)/60:.1f} minutes!")
 
 def main():
     print("Starting Ad Generator...")
-    
     api_key = os.environ.get("GROQ_API_KEY") 
     
     script = get_script(api_key)
