@@ -1,7 +1,7 @@
 name: Daily Ad Generator
 on:
   schedule:
-    - cron: '0 14 * * *' # 7:00 PM PKT (UTC+5)
+    - cron: '0 14 * * *'
   workflow_dispatch:
 
 jobs:
@@ -9,11 +9,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-          
-      - name: Install ffmpeg and fonts
+          cache: 'pip' # Speeds up python packages
+
+      - name: Cache Playwright Browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('**/requirements.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-playwright-
+
+      - name: Install ffmpeg
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg fonts-noto fonts-noto-color-emoji
@@ -27,7 +37,7 @@ jobs:
       - name: Run the ad agent
         run: python main.py
         env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           
