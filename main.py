@@ -152,7 +152,6 @@ Return ONLY JSON in this shape:
  "hashtags": ["#..."]}}
 Use at most 4 inputs. 10-14 hashtags. The ad has 5 scenes: hook, purpose, demo, result, call to action."""
     
-    # FIXED MODELS HERE
     models = [m for m in [os.getenv("GEMINI_MODEL"), "gemini-1.5-flash", "gemini-1.5-flash-8b", "gemini-1.5-pro"] if m]
     last = None
     for model in models:
@@ -1167,5 +1166,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()ation"], 4.8)]
-    timing, wav
+    main()
