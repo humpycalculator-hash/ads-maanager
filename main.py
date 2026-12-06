@@ -1090,4 +1090,82 @@ def main():
             (d["demo_narration"], 1.4 + 1.3 * len(inputs) + 0.9),
             (d["result_narration"], 4.4),
             (d["cta_narration"], 4.8)]
+    timing, wavs, t0, voice_used = [], [], 0.0, ""
+    for i, (text, min_dur) in enumerate(plan):
+        raw, vwav, wav = WORK / f"a{i}.mp3", WORK / f"v{i}.wav", WORK / f"a{i}.wav"
+        voice_used = synth_voice(text, lang, raw)
+        run(["ffmpeg", "-y", "-i", str(raw), "-af", VOICE_FX, "-ar", "44100", "-ac", "2", str(vwav)])
+        dur = max(duration(vwav) + 0.7, min_dur)
+        run(["ffmpeg", "-y", "-i", str(vwav), "-af", f"apad=whole_dur={dur:.3f}", "-ar", "44100", "-ac", "2", str(wav)])
+        timing.append({"start": round(t0, 3), "dur": round(dur, 3)})
+        wavs.append(wav)
+        t0 += dur
+    (WORK / "list.txt").write_text("".join(f"file '{w.name}'\n" for w in wavs))
+    voice_track = WORK / "audio.wav"
+    run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(WORK / "list.txt"), "-c", "copy", str(voice_track)])
+
+    # ---- sound design + loudness mastering
+    audio = voice_track
+    try:
+        audio = build_audio(voice_track, timing, inputs, t0)
+    except Exception as e:
+        notes.append(f"sound design failed, voice only: {e}")
+        print(notes[-1])
+
+    en = d.get("english_subtitles")
+    data = {
+        "dpr": SCALE, "cat": (row.get("category") or "math").strip().lower(),
+        "narr_en": [str(x) for x in en[:5]] if isinstance(en, list) and len(en) >= 5 and lang != "english" else None,
+        "site_tag": CFG.get("site_tagline", ""),
+        "purpose_text": d["purpose_text"], "formula": (row.get("formula") or "").strip(),
+        "visual": (row.get("visual") or "formula").strip(),
+        "rtl": lang == "urdu", "colors": CFG["colors"], "emoji": row.get("emoji") or "🧮",
+        "calc_name": row["name"], "hook_text": d["hook_text"], "inputs": inputs,
+        "result_label": d["result_label"], "result_value": str(d["result_value"]),
+        "narr": [t for t, _ in plan], "calc_label": CFG["calculate_label"][lang],
+        "cta": CFG["cta"][lang], "tagline": CFG["tagline"][lang],
+        "link_bio": CFG.get("link_in_bio", {}).get(lang, "Link in bio"),
+        "site_name": CFG["site_name"], "site_url": CFG["site_url"],
+        "scenes": timing, "total": round(t0, 3),
+    }
+
+    # ---- render (4K, automatic 1080p fallback if the machine is too slow)
+    final = OUT / ("ad_4k.mp4" if SCALE > 1 else "ad_1080p.mp4")
+    scale = SCALE
+    try:
+        render_video(data, audio, final, scale)
+    except SlowRender as e:
+        notes.append(f"4K was too slow on this machine ({e}); rendered in 1080p instead")
+        print(notes[-1])
+        scale, data["dpr"] = 1, 1
+        final = OUT / "ad_1080p.mp4"
+        render_video(data, audio, final, 1)
+    W, H = 1080 * scale, 1920 * scale
+
+    preview = final
+    if scale > 1:
+        preview = OUT / "ad_1080p.mp4"
+        run(["ffmpeg", "-y", "-i", str(final), "-vf", "scale=1080:1920:flags=lanczos", "-c:v", "libx264",
+             "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "copy",
+             "-movflags", "+faststart", str(preview)])
+
+    # ---- final check, caption, report
+    vqa = qa_video(final, W, H)
+    caption = f"{d['caption']}\n\n🔗 {row.get('url') or CFG['site_url']}\n\n{' '.join(d['hashtags'])}"
+    (OUT / "caption.txt").write_text(caption, encoding="utf-8")
+    report = {"calculator": row["name"], "language": lang, "angle": brief["angle"][0], "voice": voice_used,
+              "quality": f"{W}x{H}", "script_issues": issues, "notes": notes, "video_qa": vqa}
+    (OUT / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+
+    if not brief["test"]:
+        with open(LOG, "a", newline="", encoding="utf-8") as f:
+            csv.writer(f).writerow([datetime.date.today(), n, lang, row["name"], brief["angle"][0], d["hook_text"]])
+    if not os.getenv("DRY_RUN"):
+        deliver(brief, final, caption, report, preview)
+    print("Done:", final)
+
+
+if __name__ == "__main__":
+    main()ation"], 4.8)]
     timing, wav
