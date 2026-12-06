@@ -182,14 +182,14 @@ def build_html(script):
             const tl = gsap.timeline();
             
             // Scene 1: Hook
-            tl.to(".hook", { duration: 0.5, opacity: 1, y: 0, ease: "power3.out" }, 0.5);
-            tl.to(".hook", { duration: 0.5, opacity: 0, y: -30, ease: "power3.in" }, 2.5);
+            tl.to(".hook", {{ duration: 0.5, opacity: 1, y: 0, ease: "power3.out" }}, 0.5);
+            tl.to(".hook", {{ duration: 0.5, opacity: 0, y: -30, ease: "power3.in" }}, 2.5);
             
             // Scene 2: Phone appears
-            tl.to(".phone", { duration: 0.8, opacity: 1, scale: 1, y: 0, ease: "back.out(1.5)" }, 2.0);
+            tl.to(".phone", {{ duration: 0.8, opacity: 1, scale: 1, y: 0, ease: "back.out(1.5)" }}, 2.0);
             
             // Scene 3: Typing & Cursor
-            tl.to(".cursor", { duration: 0.5, opacity: 1, left: "300px", top: "600px" }, 3.5);
+            tl.to(".cursor", {{ duration: 0.5, opacity: 1, left: "300px", top: "600px" }}, 3.5);
             
             // Type Input 1
             tl.call(() => {{
@@ -216,18 +216,18 @@ def build_html(script):
             }}, null, 5.0);
             
             // Click Button
-            tl.to(".cursor", { duration: 0.3, left: "270px", top: "800px" }, 6.2);
-            tl.to("#btn", { duration: 0.1, scale: 0.95 }, 6.5);
-            tl.to("#btn", { duration: 0.1, scale: 1 }, 6.7);
+            tl.to(".cursor", {{ duration: 0.3, left: "270px", top: "800px" }}, 6.2);
+            tl.to("#btn", {{ duration: 0.1, scale: 0.95 }}, 6.5);
+            tl.to("#btn", {{ duration: 0.1, scale: 1 }}, 6.7);
             
             // Show Result
-            tl.to("#resultPop", { duration: 0.5, opacity: 1, y: 0, ease: "back.out(2)" }, 6.8);
+            tl.to("#resultPop", {{ duration: 0.5, opacity: 1, y: 0, ease: "back.out(2)" }}, 6.8);
             
             // Scene 4: CTA
-            tl.to(".phone", { duration: 0.5, scale: 0.9, opacity: 0 }, 9.0);
-            tl.to("#cta", { duration: 0.5, opacity: 1 }, 9.2);
-            tl.from("#cta h2", { duration: 0.5, y: 30, opacity: 0 }, 9.5);
-            tl.from(".btn-cta", { duration: 0.5, scale: 0, ease: "back.out(2)" }, 9.8);
+            tl.to(".phone", {{ duration: 0.5, scale: 0.9, opacity: 0 }}, 9.0);
+            tl.to("#cta", {{ duration: 0.5, opacity: 1 }}, 9.2);
+            tl.from("#cta h2", {{ duration: 0.5, y: 30, opacity: 0 }}, 9.5);
+            tl.from(".btn-cta", {{ duration: 0.5, scale: 0, ease: "back.out(2)" }}, 9.8);
         </script>
     </body>
     </html>
