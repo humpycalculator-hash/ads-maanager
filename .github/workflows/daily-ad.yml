@@ -1,7 +1,7 @@
 name: Daily Ad Generator
 on:
   schedule:
-    - cron: '0 13 * * *' # 6:00 PM PKT (UTC+5)
+    - cron: '0 14 * * *' # 7:00 PM PKT (UTC+5)
   workflow_dispatch:
 
 jobs:
@@ -19,7 +19,7 @@ jobs:
           sudo apt-get install -y ffmpeg fonts-noto fonts-noto-color-emoji
           
       - name: Install Python packages
-        run: pip install requests edge-tts gTTS playwright
+        run: pip install requests edge-tts playwright
         
       - name: Install Playwright browsers
         run: playwright install chromium --with-deps
@@ -30,22 +30,9 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          QUALITY: 1080p
-          
-      - name: Save progress log
-        run: |
-          git config --local user.email "action@github.com"
-          git config --local user.name "GitHub Action"
-          if [ -f posts_log.csv ]; then
-            git add posts_log.csv
-            git commit -m "Update log" || exit 0
-            git push
-          else
-            echo "posts_log.csv not found, skipping commit."
-          fi
           
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
           name: video
-          path: output/*.mp4
+          path: final_ad.mp4
