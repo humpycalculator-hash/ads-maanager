@@ -30,30 +30,71 @@ TOPICS = [
 ]
 
 # ==========================================
-# 2. AI SCRIPT GENERATOR (WITH FALLBACK)
+# 2. THE MULTI-AGENT CHAIN (GROQ)
 # ==========================================
+def call_groq_agent(system_prompt, user_prompt, api_key, is_json=False):
+    """Helper to talk to the Groq (Llama 3) API"""
+    url = "https://api.groq.com/openai/v1/chat/completions"
+    headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
+    
+    payload = {
+        "model": "llama3-70b-8192",
+        "messages": [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_prompt}
+        ],
+        "temperature": 0.7
+    }
+    if is_json:
+        payload["response_format"] = {"type": "json_object"}
+
+    try:
+        res = requests.post(url, headers=headers, json=payload, timeout=20)
+        res.raise_for_status()
+        return res.json()["choices"][0]["message"]["content"]
+    except Exception as e:
+        print(f"Agent API Error: {e}")
+        return None
+
 def get_script(api_key):
     fallback = random.choice(TOPICS)
     
     if not api_key:
-        print("No API key provided. Using fallback script.")
+        print("No GROQ_API_KEY provided. Using fallback script.")
         return fallback
 
-    url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent"
-    prompt = "Write a short 3-scene ad script for Humpy Calculator. Output ONLY JSON with keys: hook (max 5 words), calc (name of calculator), input1 (a number), input2 (a number), result (the answer)."
+    print("🤖 Starting Agent Chain...")
     
-    try:
-        res = requests.post(
-            url, headers={"x-goog-api-key": api_key, "Content-Type": "application/json"},
-            json={"contents": [{"parts": [{"text": prompt}]}], "generationConfig": {"responseMimeType": "application/json"}},
-            timeout=10
-        )
-        res.raise_for_status()
-        data = json.loads(res.json()["candidates"][0]["content"]["parts"][0]["text"])
-        print("Successfully generated AI script!")
-        return data
-    except Exception as e:
-        print(f"API Error ({e}). Falling back to pre-written script.")
+    # --- AGENT 1: THE STRATEGIST ---
+    topic = random.choice(["BMI Calculator", "EMI Calculator", "Percentage Calculator"])
+    strategist_system = "You are a genius ad strategist. You find the emotional 'purpose' behind boring math tools. Keep your response under 3 sentences."
+    strategist_user = f"Create a strategy for a 10-second Instagram Reel ad for the {topic} on HumpyCalculator.com. How do we make the user feel relieved or empowered?"
+    
+    strategy = call_groq_agent(strategist_system, strategist_user, api_key)
+    if not strategy:
+        print("Strategist failed. Using fallback.")
+        return fallback
+        
+    print(f"🧠 Strategist Agent: {strategy}")
+
+    # --- AGENT 2: THE COPYWRITER ---
+    copywriter_system = """You are an expert ad copywriter. You output ONLY valid JSON. 
+    The JSON must have these keys exactly: "hook" (max 5 words, text on screen), "calc" (the calculator name), "input1" (a realistic number), "input2" (a realistic number), "result" (the calculated answer)."""
+    
+    copywriter_user = f"Using this strategy: '{strategy}', write the JSON for the {topic} video ad."
+    
+    json_script = call_groq_agent(copywriter_system, copywriter_user, api_key, is_json=True)
+    
+    if json_script:
+        try:
+            final_script = json.loads(json_script)
+            print(f"✍️ Copywriter Agent: {final_script}")
+            return final_script
+        except Exception as e:
+            print(f"Agent JSON Parsing Error: {e}")
+            return fallback
+    else:
+        print("Copywriter failed. Using fallback.")
         return fallback
 
 # ==========================================
@@ -69,7 +110,7 @@ async def generate_voice(text, output_path):
         subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo", "-t", "12", str(output_path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 # ==========================================
-# 4. HTML VIDEO TEMPLATE (Optimized for speed)
+# 4. HTML VIDEO TEMPLATE (Fast Rendering)
 # ==========================================
 def build_html(script):
     html = f"""
@@ -83,7 +124,7 @@ def build_html(script):
             
             #canvas {{ width: 100%; height: 100%; position: relative; display: flex; align-items: center; justify-content: center; }}
             
-            /* Optimized Glow (Replaced heavy blur with radial gradient) */
+            /* Fast Glow */
             .glow {{ position: absolute; width: 1200px; height: 1200px; background: radial-gradient(circle, rgba(122,28,46,0.5) 0%, transparent 60%); }}
             
             /* Hook Text */
@@ -199,7 +240,7 @@ def build_html(script):
     return html
 
 # ==========================================
-# 5. MAIN RENDER & EXECUTION (In-Memory Piping)
+# 5. MAIN RENDER & EXECUTION
 # ==========================================
 def render_video(html, output_file, audio_file):
     print("Rendering video frames directly to memory (this is much faster)...")
@@ -212,7 +253,6 @@ def render_video(html, output_file, audio_file):
     
     frames = 12 * 30 # 12 seconds at 30fps
     
-    # Use 'ultrafast' preset to massively speed up encoding on GitHub's servers
     ff = subprocess.Popen([
         "ffmpeg", "-y", "-f", "image2pipe", "-vcodec", "mjpeg", "-framerate", "30", "-i", "-",
         "-i", str(audio_file), "-c:v", "libx264", "-preset", "ultrafast", "-crf", "22",
@@ -220,7 +260,6 @@ def render_video(html, output_file, audio_file):
     ], stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
     
     with sync_playwright() as p:
-        # Added flags to speed up Chromium rendering in GitHub Actions
         browser = p.chromium.launch(args=["--disable-dev-shm-usage", "--no-sandbox", "--disable-gpu"])
         page = browser.new_page(viewport={"width": 1080, "height": 1920})
         page.goto(f"file://{os.path.abspath(html_file)}")
@@ -229,8 +268,6 @@ def render_video(html, output_file, audio_file):
         start_time = time.time()
         for f in range(frames):
             page.evaluate(f"gsap.globalTimeline.time({f / 30})")
-            
-            # Capture screenshot directly to memory (bytes) instead of saving to disk
             frame_bytes = page.screenshot(type="jpeg", quality=90)
             ff.stdin.write(frame_bytes)
             
@@ -247,12 +284,14 @@ def render_video(html, output_file, audio_file):
 
 def main():
     print("Starting Ad Generator...")
-    api_key = os.environ.get("GEMINI_API_KEY")
+    
+    # Look for the new GROQ API Key
+    api_key = os.environ.get("GROQ_API_KEY")
     
     script = get_script(api_key)
-    print(f"Script used: {script}")
+    print(f"Final Script: {script}")
     
-    full_text = f"{script['hook']} Try Humpy Calculator."
+    full_text = f"{script.get('hook', '')} Try Humpy Calculator."
     audio_file = "voice.mp3"
     asyncio.run(generate_voice(full_text, audio_file))
     
@@ -269,7 +308,7 @@ def main():
         subprocess.run([
             "curl", "-s", "-X", "POST", url,
             "-F", f"chat_id={chat_id}",
-            "-F", "caption=Here is your new mockup ad!",
+            "-F", "caption=Here is your new purpose-driven agent ad!",
             "-F", f"video=@{output_video}"
         ])
         print("Sent!")
