@@ -1,3 +1,0 @@
-requests
-edge-tts
-playwright==1.65.3
