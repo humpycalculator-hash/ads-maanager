@@ -7,9 +7,9 @@ on:
 jobs:
   make-ad:
     runs-on: ubuntu-latest
-    # Use the official Playwright *Python* container
+    # Updated to v1.65.3 to match the latest pip package
     container:
-      image: mcr.microsoft.com/playwright/python:v1.64.1-noble
+      image: mcr.microsoft.com/playwright/python:v1.65.3-noble
     steps:
       - uses: actions/checkout@v4
 
