@@ -15,14 +15,11 @@
     </properties>
 
     <dependencies>
-        <!-- Playwright for Java -->
         <dependency>
             <groupId>com.microsoft.playwright</groupId>
             <artifactId>playwright</artifactId>
             <version>1.65.0</version>
         </dependency>
-        
-        <!-- Gson for handling JSON from Groq -->
         <dependency>
             <groupId>com.google.code.gson</groupId>
             <artifactId>gson</artifactId>
@@ -32,7 +29,6 @@
 
     <build>
         <plugins>
-            <!-- Compiles into a single runnable JAR file -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-assembly-plugin</artifactId>
@@ -40,7 +36,8 @@
                 <configuration>
                     <archive>
                         <manifest>
-                            <mainClass>Main</mainClass>
+                            <!-- This is the critical fix: telling Java the exact package -->
+                            <mainClass>com.humpy.Main</mainClass>
                         </manifest>
                     </archive>
                     <descriptorRefs>
