@@ -59,14 +59,12 @@ def get_script(api_key):
     print("🤖 Starting Agent Chain...")
     topic = random.choice(["BMI Calculator", "EMI Calculator", "Percentage Calculator"])
     
-    # Strategist
     strat_sys = "You are a genius ad strategist. Keep it under 2 sentences."
     strat_usr = f"Create a strategy for a 10-second Instagram Reel ad for the {topic} on HumpyCalculator.com."
     strategy = call_groq_agent(strat_sys, strat_usr, api_key)
     if not strategy: return fallback
     print(f"🧠 Strategy: {strategy[:60]}...")
 
-    # Copywriter
     copy_sys = 'Output ONLY valid JSON with keys: "hook", "calc", "input1", "input2", "result".'
     copy_usr = f"Write the JSON for a {topic} ad using this strategy: {strategy}"
     json_script = call_groq_agent(copy_sys, copy_usr, api_key, is_json=True)
@@ -85,7 +83,6 @@ async def generate_voice(text, output_path):
     try:
         import edge_tts
         print("🎙️ Generating audio...")
-        # Wrapped in wait_for to prevent hanging
         communicate = edge_tts.Communicate(text, "en-US-AriaNeural", rate="+15%")
         await asyncio.wait_for(communicate.save(str(output_path)), timeout=30.0)
         print("✅ Audio generated.")
@@ -97,7 +94,6 @@ async def generate_voice(text, output_path):
 # 4. HTML VIDEO TEMPLATE (Stripped down for speed)
 # ==========================================
 def build_html(script):
-    # Removed heavy CSS shadows and complex gradients to save CPU
     html = f"""
     <!DOCTYPE html>
     <html>
@@ -214,7 +210,7 @@ def render_video(html, output_file, audio_file):
         
     from playwright.sync_api import sync_playwright
     
-    fps = 15 # 15fps drops the frame count from 288 to 180. Renders 2x faster.
+    fps = 15 
     frames = 12 * fps 
     
     ff = subprocess.Popen([
@@ -227,14 +223,12 @@ def render_video(html, output_file, audio_file):
         browser = p.chromium.launch(args=["--disable-dev-shm-usage", "--no-sandbox", "--disable-gpu"])
         page = browser.new_page(viewport={"width": 1080, "height": 1920})
         
-        # STRICT TIMEOUT so it doesn't hang forever
         page.goto(f"file://{os.path.abspath(html_file)}", timeout=30000)
-        page.wait_for_timeout(1000) # Give GSAP 1 second to load
+        page.wait_for_timeout(1000) 
         
         start_time = time.time()
         for f in range(frames):
             page.evaluate(f"gsap.globalTimeline.time({f / fps})")
-            # Lower quality to 60, ultra fast encoding
             frame_bytes = page.screenshot(type="jpeg", quality=60)
             ff.stdin.write(frame_bytes)
             
