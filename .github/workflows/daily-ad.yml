@@ -7,35 +7,21 @@ on:
 jobs:
   make-ad:
     runs-on: ubuntu-latest
+    # Use the official Playwright *Python* container
     container:
-      image: mcr.microsoft.com/playwright:v1.44.0-jammy
+      image: mcr.microsoft.com/playwright/python:v1.64.1-noble
     steps:
       - uses: actions/checkout@v4
 
-      # Install lsb-release before setup-python to fix the missing executable error
       - name: Install system dependencies
         run: |
           apt-get update
-          apt-get install -y lsb-release ffmpeg fonts-noto fonts-noto-color-emoji
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-          cache: 'pip'
-
-      - name: Cache Playwright Browsers
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ hashFiles('**/requirements.txt') }}
-          restore-keys: |
-            ${{ runner.os }}-playwright-
+          apt-get install -y ffmpeg fonts-noto fonts-noto-color-emoji
 
       - name: Install Python packages
-        run: pip install -r requirements.txt
-
-      - name: Install Playwright system deps
-        run: playwright install-deps chromium
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
 
       - name: Run the ad agent
         run: python main.py
