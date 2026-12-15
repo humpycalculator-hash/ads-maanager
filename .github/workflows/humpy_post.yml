@@ -3,7 +3,7 @@ name: Humpy Calculator - daily post
 on:
   schedule:
     - cron: "0 13 * * *"      # 18:00 Pakistan time (UTC+5)
-  workflow_dispatch:           # run manually from the Actions tab
+  workflow_dispatch:
 
 permissions:
   contents: read               # the workflow never writes to the repo
@@ -12,16 +12,23 @@ jobs:
   post:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    defaults:
-      run:
-        working-directory: post-bot
     steps:
       - uses: actions/checkout@v4
+
+      - name: Find the post generator
+        run: |
+          FOUND=$(find . -name post_bot.py -not -path "./.git/*" | head -n 1)
+          if [ -z "$FOUND" ]; then
+            echo "ERROR: post_bot.py was not found anywhere in the repo. Upload it to a folder named post-bot."
+            exit 1
+          fi
+          DIR=$(dirname "$FOUND")
+          echo "POST_DIR=$DIR" >> "$GITHUB_ENV"
+          echo "Found post generator in: $DIR"
 
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-          cache: pip
 
       - name: Install Pillow and fonts
         run: |
@@ -29,7 +36,10 @@ jobs:
           sudo apt-get update && sudo apt-get install -y fonts-dejavu-core
 
       - name: Make today's post
-        run: python post_bot.py
+        run: |
+          cd "$POST_DIR"
+          python post_bot.py
+          ls -l output/
 
       - name: Send the post to Telegram
         env:
@@ -40,11 +50,12 @@ jobs:
             echo "Telegram secrets not set; skipping delivery. The post was made but not sent."
             exit 0
           fi
-          PNG=$(ls -t output/*.png | head -n 1)
-          TXT=$(ls -t output/*.txt | head -n 1)
+          cd "$POST_DIR/output"
+          PNG=$(ls -t *.png | head -n 1)
+          TXT=$(ls -t *.txt | head -n 1)
           CAPTION=$(head -c 1000 "$TXT")
           curl -sS -f -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendPhoto" \
             -F "chat_id=${TELEGRAM_CHAT_ID}" \
             -F "photo=@${PNG}" \
             --form-string "caption=${CAPTION}" > /dev/null
-          echo "Sent $(basename "$PNG") to Telegram."
+          echo "Sent $PNG to Telegram."
