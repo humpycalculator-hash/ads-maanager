@@ -1,0 +1,23 @@
+{
+  "_source": "Copied from https://humpycalculator.com/ (homepage text, retrieved 14 Dec 2026). Update when the site changes.",
+  "site_name": "Humpy Calculator",
+  "url_short": "humpycalculator.com",
+  "url_full": "https://www.humpycalculator.com/",
+  "tagline": "Compute Anything. Understand Everything.",
+  "meta_description": "Free online calculators for math, finance, physics, chemistry, health and unit conversion. Every answer comes with the formula and a step-by-step solution.",
+  "categories": [
+    {"name": "Math", "detail": "Percentages, roots, exponents, GPA, algebra", "url": "/calculators/math/"},
+    {"name": "Physics", "detail": "Speed, force, energy, free fall, Ohm's law", "url": "/calculators/physics/"},
+    {"name": "Chemistry", "detail": "Molar mass, molarity, pH, ideal gas law", "url": "/calculators/chemistry/"},
+    {"name": "Finance", "detail": "Loan EMI, compound interest, tax, discounts", "url": "/calculators/finance/"},
+    {"name": "Health", "detail": "BMI, calorie needs, ideal weight, heart-rate zones", "url": "/calculators/health/"},
+    {"name": "Converters", "detail": "Length, weight, temperature, currency, data size", "url": "/calculators/conversion/"}
+  ],
+  "reasons_to_visit": [
+    {"title": "Free", "line": "Every calculator is free to use."},
+    {"title": "Show the steps", "line": "Every answer comes with the formula and a step-by-step solution."},
+    {"title": "Six subjects", "line": "Math, physics, chemistry, finance, health and converters in one place."},
+    {"title": "Formulas too", "line": "Look up the formulas and definitions, not just the answer."}
+  ],
+  "call_to_action": "Visit humpycalculator.com and solve it step by step."
+}
