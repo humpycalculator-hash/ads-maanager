@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read               # the workflow never writes to the repo
+  contents: write              # needed only to save each post into the repo
 
 jobs:
   post:
@@ -22,9 +22,8 @@ jobs:
             echo "ERROR: post_bot.py was not found anywhere in the repo. Upload it to a folder named post-bot."
             exit 1
           fi
-          DIR=$(dirname "$FOUND")
-          echo "POST_DIR=$DIR" >> "$GITHUB_ENV"
-          echo "Found post generator in: $DIR"
+          echo "POST_DIR=$(dirname "$FOUND")" >> "$GITHUB_ENV"
+          echo "Found post generator in: $(dirname "$FOUND")"
 
       - uses: actions/setup-python@v5
         with:
@@ -41,21 +40,10 @@ jobs:
           python post_bot.py
           ls -l output/
 
-      - name: Send the post to Telegram
-        env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      - name: Save the post into the repo
         run: |
-          if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
-            echo "Telegram secrets not set; skipping delivery. The post was made but not sent."
-            exit 0
-          fi
-          cd "$POST_DIR/output"
-          PNG=$(ls -t *.png | head -n 1)
-          TXT=$(ls -t *.txt | head -n 1)
-          CAPTION=$(head -c 1000 "$TXT")
-          curl -sS -f -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendPhoto" \
-            -F "chat_id=${TELEGRAM_CHAT_ID}" \
-            -F "photo=@${PNG}" \
-            --form-string "caption=${CAPTION}" > /dev/null
-          echo "Sent $PNG to Telegram."
+          git config user.name "post-bot"
+          git config user.email "post-bot@users.noreply.github.com"
+          git add "$POST_DIR/output"
+          git commit -m "post: daily Humpy Calculator post" || echo "Nothing new to commit."
+          git push
