@@ -38,6 +38,83 @@ def font(size, bold=True):
     return ImageFont.load_default()
 
 
+
+INK_RGB = (21, 26, 58)
+
+
+def _outlined_ellipse(d, box, fill, width=7):
+    d.ellipse(box, fill=fill, outline=INK_RGB, width=width)
+
+
+def cartoon_layer(seed=1, mood="burst"):
+    """Cartoon decoration drawn in code: sunburst rays, cloud puffs, floating maths symbols,
+    confetti dots and bold outlined shapes. Returns an RGBA layer to paste over the gradient."""
+    import random
+    rnd = random.Random(seed)
+    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    cx, cy = W // 2, 720
+    if mood == "burst":                                   # sunburst rays from the centre
+        for k in range(24):
+            a0 = k * math.pi / 12
+            a1 = a0 + math.pi / 24
+            R = 1500
+            d.polygon([(cx, cy), (cx + R * math.cos(a0), cy + R * math.sin(a0)),
+                       (cx + R * math.cos(a1), cy + R * math.sin(a1))], fill=(255, 255, 255, 16))
+    # cloud puffs (top-right and bottom-left), outlined like a cartoon
+    for (x, y, sc) in [(860, 230, 1.0), (1010, 1135, 0.45)]:
+        for dx, dy, r in [(0, 0, 60), (60, -22, 50), (-60, -10, 48), (110, 8, 40), (-110, 10, 38)]:
+            _outlined_ellipse(d, (x + (dx - r) * sc, y + (dy - r) * sc, x + (dx + r) * sc, y + (dy + r) * sc),
+                              fill=(255, 255, 255, 215), width=5)
+    # floating maths symbols from the website hero section
+    symbols = ["π", "Σ", "√", "÷", "×", "∞", "%", "+", "="]
+    f = font(120)
+    for i in range(14):
+        sx, sy = rnd.randint(40, W - 120), rnd.randint(40, H - 120)
+        if 240 < sy < 1130:                              # the text band stays clear
+            sy = rnd.choice([rnd.randint(40, 230), rnd.randint(1140, H - 60)])
+        ang = rnd.randint(-24, 24)
+        col = [CYAN, VIOLET, GOLD][i % 3] + (95,)
+        t = Image.new("RGBA", (200, 200), (0, 0, 0, 0))
+        ImageDraw.Draw(t).text((100, 100), symbols[i % len(symbols)], font=f, fill=col, anchor="mm")
+        t = t.rotate(ang, resample=Image.BICUBIC, expand=False)
+        layer.alpha_composite(t, (sx - 100, sy - 100))
+    # confetti dots
+    for _ in range(60):
+        x, y = rnd.randint(0, W), rnd.randint(0, H)
+        r = rnd.randint(4, 9)
+        if 240 < y < 1130:
+            continue
+        d.ellipse((x - r, y - r, x + r, y + r), fill=[CYAN, GOLD, VIOLET, (255, 120, 170)][rnd.randint(0, 3)] + (200,))
+    return layer
+
+
+def draw_mascot(img, x, y, scale=1.0):
+    """Jolly the cartoon robot, drawn with bold outlines. Sits beside the text."""
+    L = Image.new("RGBA", (420, 520), (0, 0, 0, 0))
+    d = ImageDraw.Draw(L)
+    S = scale
+    # antenna
+    d.line((210, 40, 210, 110), fill=INK_RGB, width=10)
+    d.ellipse((190, 20, 230, 60), fill=GOLD, outline=INK_RGB, width=7)
+    # head
+    d.rounded_rectangle((90, 100, 330, 290), radius=60, fill=(230, 238, 255), outline=INK_RGB, width=10)
+    d.rounded_rectangle((120, 150, 300, 230), radius=30, fill=INK_RGB)
+    d.ellipse((150, 165, 185, 200), fill=CYAN)
+    d.ellipse((235, 165, 270, 200), fill=CYAN)
+    d.arc((170, 200, 250, 260), start=20, end=160, fill=(255, 255, 255), width=8)
+    # body
+    d.rounded_rectangle((120, 300, 300, 440), radius=40, fill=VIOLET, outline=INK_RGB, width=10)
+    d.ellipse((190, 340, 230, 380), fill=GOLD, outline=INK_RGB, width=6)
+    # arms raised in a wave
+    d.line((120, 330, 40, 250), fill=INK_RGB, width=24)
+    d.line((300, 330, 390, 240), fill=INK_RGB, width=24)
+    d.ellipse((20, 215, 70, 265), fill=(230, 238, 255), outline=INK_RGB, width=7)
+    d.ellipse((365, 200, 415, 250), fill=(230, 238, 255), outline=INK_RGB, width=7)
+    L = L.resize((int(420 * S), int(520 * S)), Image.LANCZOS)
+    img.alpha_composite(L, (int(x), int(y)))
+
+
 def gradient_bg():
     img = Image.new("RGB", (W, H), NAVY)
     px = img.load()
@@ -59,6 +136,13 @@ def logo(max_w=520, max_h=170):
             im.thumbnail((max_w, max_h))
             return im
     return None
+
+
+def cartoon_bg(seed=1, mood="burst"):
+    """Gradient + cartoon decoration as RGBA, ready for drawing text on top."""
+    base = gradient_bg().convert("RGBA")
+    base.alpha_composite(cartoon_layer(seed=seed, mood=mood))
+    return base
 
 
 def draw_header(img, d):
@@ -103,7 +187,7 @@ def block(d, y, text, f, fill=WHITE, max_w=W - 160, gap=1.25, center=True):
 
 
 def post_intro():
-    img = gradient_bg()
+    img = cartoon_bg(seed=1)
     d = ImageDraw.Draw(img)
     draw_header(img, d)
     hf = font(64)
@@ -132,7 +216,7 @@ def post_intro():
 def post_reasons(i):
     reasons = FACTS["reasons_to_visit"]
     r = reasons[i % len(reasons)]
-    img = gradient_bg()
+    img = cartoon_bg(seed=10 + i, mood="burst")
     d = ImageDraw.Draw(img)
     draw_header(img, d)
     d.text((W / 2, 330), "WHY VISIT?", font=font(96), fill=GOLD, anchor="mt")
@@ -149,12 +233,13 @@ def post_reasons(i):
 def post_category(i):
     cats = FACTS["categories"]
     c = cats[i % len(cats)]
-    img = gradient_bg()
+    img = cartoon_bg(seed=20 + i, mood="clouds")
     d = ImageDraw.Draw(img)
     draw_header(img, d)
     d.text((W / 2, 330), c["name"].upper(), font=font(120), fill=CYAN, anchor="mt")
     block(d, 500, c["detail"], font(54), fill=WHITE)
     d.text((W / 2, 760), "Free, with step-by-step solutions", font=font(44), fill=GOLD, anchor="mt")
+    draw_mascot(img, 330, 880, scale=0.55)
     draw_footer(d)
     link = FACTS["url_full"].rstrip("/") + c["url"]
     caption = (f"{c['name']} calculators on {FACTS['site_name']}: {c['detail'].lower()}.\n\n"
@@ -180,7 +265,7 @@ def challenge_problem(i):
 def post_challenge(i, reveal=False):
     q, a = challenge_problem(i)
     ans = f"{a:,.2f}".rstrip("0").rstrip(".") if isinstance(a, float) else f"{a:,}"
-    img = gradient_bg()
+    img = cartoon_bg(seed=30 + i, mood="burst")
     d = ImageDraw.Draw(img)
     draw_header(img, d)
     d.text((W / 2, 330), "QUICK CHALLENGE" if not reveal else "ANSWER", font=font(80), fill=GOLD, anchor="mt")
