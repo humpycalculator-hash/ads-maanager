@@ -281,6 +281,108 @@ def post_challenge(i, reveal=False):
     return img, caption
 
 
+# ============================================================ CALCULATOR POSTS (from calculators.csv)
+import csv as _csv
+
+CALC_CAT_COLOURS = {"Math": VIOLET, "Physics": CYAN, "Chemistry": (45, 212, 191), "Finance": GOLD,
+                    "Health": (251, 113, 133), "Conversion": (125, 211, 252)}
+
+
+def calc_rows():
+    path = ROOT / "calculators.csv"
+    if not path.exists():
+        return []
+    return [r for r in _csv.DictReader(open(path, encoding="utf-8-sig")) if r.get("name") and r.get("example_inputs")]
+
+
+def parse_inputs(text):
+    items = []
+    for part in text.split(";"):
+        if "=" in part:
+            k, v = part.split("=", 1)
+            items.append((k.strip(), v.strip()))
+    return items[:4]
+
+
+def parse_result(text):
+    if "=" in text:
+        k, v = text.split("=", 1)
+        return k.strip(), v.strip()
+    return "Result", text.strip()
+
+
+def calc_page_url(row):
+    u = (row.get("url") or "").strip()
+    return u if u.startswith("http") else FACTS["url_full"].rstrip("/") + "/" + u.lstrip("/")
+
+
+def post_calc(i, reveal=True):
+    rows = calc_rows()
+    if not rows:
+        raise SystemExit("calculators.csv not found next to post_bot.py")
+    row = rows[i % len(rows)]
+    colour = CALC_CAT_COLOURS.get(row.get("category", ""), CYAN)
+    items = parse_inputs(row["example_inputs"])
+    rlabel, rvalue = parse_result(row["example_result"])
+    img = cartoon_bg(seed=100 + i, mood="burst")
+    d = ImageDraw.Draw(img)
+    draw_header(img, d)
+    # category pill + calculator name
+    cat = (row.get("category") or "Calculator").upper()
+    tw = d.textlength(cat, font=font(40)) + 60
+    d.rounded_rectangle((90, 268, 90 + tw, 326), radius=29, fill=colour)
+    d.text((90 + tw / 2, 297), cat, font=font(40), fill=INK, anchor="mm")
+    nf = font(64 if len(row["name"]) < 24 else 54)
+    d.text((90, 350), row["name"], font=nf, fill=WHITE, anchor="la")
+    # white card with the inputs
+    card_top, card_bot = 470, 1080
+    d.rounded_rectangle((70, card_top, W - 70, card_bot), radius=50, fill=WHITE, outline=INK, width=6)
+    ry = card_bot - 150                                  # result box top
+    gap = min(150, (ry - card_top - 50) / max(1, len(items)))   # spread inputs over the free space
+    vsize = 52 if len(items) <= 2 else 44
+    y = card_top + 36
+    for k, v in items:
+        d.text((120, y), k, font=font(34, bold=False), fill=(90, 96, 120), anchor="la")
+        d.text((120, y + 42), trim_text(v, 26), font=font(vsize), fill=INK, anchor="la")
+        y += gap
+    # result box
+    if reveal:
+        d.rounded_rectangle((110, ry, W - 110, ry + 118), radius=34, fill=(217, 251, 230), outline=(34, 197, 94), width=5)
+        d.text((150, ry + 16), rlabel, font=font(32, bold=False), fill=(20, 83, 45), anchor="la")
+        d.text((150, ry + 52), rvalue, font=font(50), fill=(20, 83, 45), anchor="la")
+    else:
+        d.rounded_rectangle((110, ry, W - 110, ry + 118), radius=34, fill=(255, 243, 196), outline=GOLD, width=5)
+        d.text((W / 2, ry + 59), "What is the answer?", font=font(46), fill=INK, anchor="mm")
+    # formula strip
+    formula = (row.get("formula") or "").replace("|", "  ").strip()
+    if formula:
+        fl = trim_text(formula, 60)
+        d.rounded_rectangle((70, 1100, W - 70, 1150), radius=25, fill=INK)
+        d.text((W / 2, 1125), fl, font=font(30, bold=False), fill=WHITE, anchor="mm")
+    draw_footer(d)
+    link = calc_page_url(row)
+    if reveal:
+        cap_head = f"{row['name']}: {row.get('description', '').rstrip('.')}."
+        cap_body = "\n".join(f"{k}: {v}" for k, v in items)
+        cap = (f"{cap_head}\n\nExample:\n{cap_body}\n{rlabel}: {rvalue}\n\n"
+               f"See every step at {link}\n\n{hashtags_for(row)}")
+    else:
+        cap = (f"Can you guess the answer? {row['name']} example:\n"
+               + "\n".join(f"{k}: {v}" for k, v in items)
+               + f"\n\nType your guess in the comments. Check it at {link}\n\n{hashtags_for(row)}")
+    return img, cap
+
+
+def trim_text(t, n):
+    return t if len(t) <= n else t[: n - 1] + "…"
+
+
+def hashtags_for(row):
+    cat = (row.get("category") or "").lower().replace("/", "")
+    base = ["#calculator", "#learnonline", "#education", f"#{cat}"]
+    return " ".join(base + [f"#{FACTS['site_name'].replace(' ', '').lower()}"])
+
+
 def make(post_type, index):
     if post_type == "intro":
         img, cap = post_intro()
@@ -292,12 +394,16 @@ def make(post_type, index):
         img, cap = post_challenge(index, reveal=False)
     elif post_type == "answer":
         img, cap = post_challenge(index, reveal=True)
+    elif post_type == "calc":
+        img, cap = post_calc(index, reveal=True)
+    elif post_type == "guess":
+        img, cap = post_calc(index, reveal=False)
     else:
         raise SystemExit(f"unknown type {post_type}")
     return img, cap
 
 
-ROTATION = ["intro", "challenge", "reasons", "category", "answer", "reasons", "category"]
+ROTATION = ["calc", "intro", "guess", "reasons", "calc", "category", "answer", "guess", "calc", "challenge"]
 
 
 def pick_for_today():
