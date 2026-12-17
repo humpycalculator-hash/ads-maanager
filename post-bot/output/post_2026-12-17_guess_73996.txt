@@ -1,0 +1,8 @@
+Can you guess the answer? Gravitational Force Calculator example:
+Mass 1: 5.972e24 kg (Earth)
+Mass 2: 1 kg
+Distance: 6.371e6 m
+
+Type your guess in the comments. Check it at https://humpycalculator.com/calculators/physics/
+
+#calculator #learnonline #education #physics #humpycalculator
