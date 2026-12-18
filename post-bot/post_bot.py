@@ -24,7 +24,8 @@ OUT = ROOT / "output"
 FACTS = json.loads((ROOT / "site_facts.json").read_text(encoding="utf-8"))
 W, H = 1080, 1350
 NAVY, CYAN, VIOLET, GOLD, WHITE, INK = (11, 16, 38), (34, 211, 238), (167, 139, 250), (255, 214, 64), (255, 255, 255), (21, 26, 58)
-LOGO_CANDIDATES = ["logo.png", "logo.jpg", "logo.jpeg"]   # put your real logo file here (see README)
+LOGO_CANDIDATES = [ROOT / "logo.png", ROOT / "logo.jpg", ROOT / "logo.jpeg",
+                   ROOT.parent / "logo.png", ROOT.parent / "logo.jpg"]   # the first one found is used
 
 
 def font(size, bold=True):
@@ -40,6 +41,14 @@ def font(size, bold=True):
 
 
 INK_RGB = (21, 26, 58)
+THEMES = {
+    "Math":       {"top": (40, 22, 90), "bot": (20, 14, 50), "accent": (167, 139, 250), "doodle": "chalk"},
+    "Physics":    {"top": (8, 30, 70), "bot": (6, 14, 40), "accent": (34, 211, 238), "doodle": "space"},
+    "Chemistry":  {"top": (6, 64, 66), "bot": (6, 28, 40), "accent": (45, 212, 191), "doodle": "lab"},
+    "Finance":    {"top": (60, 46, 8), "bot": (28, 22, 10), "accent": (255, 214, 64), "doodle": "coins"},
+    "Health":     {"top": (80, 10, 36), "bot": (34, 8, 22), "accent": (251, 113, 133), "doodle": "pulse"},
+    "Conversion": {"top": (8, 52, 84), "bot": (8, 26, 52), "accent": (125, 211, 252), "doodle": "globe"},
+}
 
 
 def _outlined_ellipse(d, box, fill, width=7):
@@ -129,8 +138,7 @@ def gradient_bg():
 
 
 def logo(max_w=520, max_h=170):
-    for n in LOGO_CANDIDATES:
-        p = ROOT / n
+    for p in LOGO_CANDIDATES:
         if p.exists():
             im = Image.open(p).convert("RGBA")
             im.thumbnail((max_w, max_h))
@@ -138,9 +146,74 @@ def logo(max_w=520, max_h=170):
     return None
 
 
-def cartoon_bg(seed=1, mood="burst"):
+def themed_gradient(theme):
+    img = Image.new("RGB", (W, H), theme["bot"])
+    d = ImageDraw.Draw(img)
+    for y in range(H):
+        t = y / H
+        c = tuple(int(theme["top"][k] + (theme["bot"][k] - theme["top"][k]) * t) for k in range(3))
+        d.line((0, y, W, y), fill=c)
+    return img
+
+
+def theme_doodles(kind, accent, seed=1):
+    """Small cartoon doodles that match the category, drawn in code."""
+    import random
+    rnd = random.Random(seed)
+    L = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(L)
+    col = accent + (70,)
+    col2 = accent + (120,)
+    if kind == "chalk":                                    # chalkboard grid + maths marks
+        for x in range(0, W, 120):
+            d.line((x, 0, x, H), fill=(255, 255, 255, 18), width=2)
+        for y in range(0, H, 120):
+            d.line((0, y, W, y), fill=(255, 255, 255, 18), width=2)
+        for i, sym in enumerate(["π", "Σ", "√", "∞", "÷", "×"]):
+            f = font(90)
+            x, y = 60 + (i * 210) % (W - 120), 1300 + (i % 2) * 60
+            d.text((x, y), sym, font=f, fill=col2, anchor="mm")
+    elif kind == "space":                                  # stars, a planet and an orbit ring
+        for _ in range(70):
+            x, y = rnd.randint(0, W), rnd.randint(0, H)
+            r = rnd.choice([2, 3, 4])
+            d.ellipse((x - r, y - r, x + r, y + r), fill=(255, 255, 255, 170))
+        d.ellipse((760, 1020, 1000, 1260), outline=col2, width=6)
+        d.ellipse((835, 1085, 925, 1175), fill=col2)
+        d.arc((60, 1080, 1020, 1400), start=200, end=340, fill=col2, width=6)
+    elif kind == "lab":                                    # bubbles rising like a lab experiment
+        for _ in range(26):
+            x, y = rnd.randint(40, W - 40), rnd.randint(260, H - 260)
+            r = rnd.randint(10, 46)
+            d.ellipse((x - r, y - r, x + r, y + r), outline=col2, width=5)
+    elif kind == "coins":                                  # stacked coins and bars
+        for i in range(3):
+            x = 880 + i * 46
+            d.ellipse((x - 40, 1080 - i * 22, x + 40, 1120 - i * 22), fill=col2, outline=None)
+        for i, h in enumerate([120, 200, 280]):
+            d.rectangle((70 + i * 60, 1290 - h, 110 + i * 60, 1290), fill=col2)
+    elif kind == "pulse":                                  # heartbeat line across the back
+        pts = []
+        for x in range(40, W - 40, 6):
+            y = 1280 - 60 * (1 if (x // 6) % 60 == 30 else 0)
+            pts.append((x, y))
+        d.line(pts, fill=col2, width=6)
+    elif kind == "globe":                                  # globe and arrows
+        d.ellipse((60, 1000, 300, 1240), outline=col2, width=6)
+        d.line((60, 1120, 300, 1120), fill=col2, width=4)
+        d.line((180, 1000, 180, 1240), fill=col2, width=4)
+        d.line((700, 1120, 1020, 1120), fill=col2, width=8)
+        d.polygon([(1020, 1120), (990, 1100), (990, 1140)], fill=col2)
+    return L
+
+
+def cartoon_bg(seed=1, mood="burst", theme=None):
     """Gradient + cartoon decoration as RGBA, ready for drawing text on top."""
-    base = gradient_bg().convert("RGBA")
+    if theme:
+        base = themed_gradient(theme).convert("RGBA")
+        base.alpha_composite(theme_doodles(theme["doodle"], theme["accent"], seed))
+    else:
+        base = gradient_bg().convert("RGBA")
     base.alpha_composite(cartoon_layer(seed=seed, mood=mood))
     return base
 
@@ -233,7 +306,8 @@ def post_reasons(i):
 def post_category(i):
     cats = FACTS["categories"]
     c = cats[i % len(cats)]
-    img = cartoon_bg(seed=20 + i, mood="clouds")
+    key = {"Converters": "Conversion"}.get(c["name"], c["name"])
+    img = cartoon_bg(seed=20 + i, mood="clouds", theme=THEMES.get(key))
     d = ImageDraw.Draw(img)
     draw_header(img, d)
     d.text((W / 2, 330), c["name"].upper(), font=font(120), fill=CYAN, anchor="mt")
@@ -335,10 +409,12 @@ def post_calc(i, reveal=True):
     if not rows:
         raise SystemExit("calculators.csv not found next to post_bot.py")
     row = rows[i % len(rows)]
-    colour = CALC_CAT_COLOURS.get(row.get("category", ""), CYAN)
+    cat_name = row.get("category", "")
+    theme = THEMES.get(cat_name, THEMES["Math"])
+    colour = CALC_CAT_COLOURS.get(cat_name, CYAN)
     items = parse_inputs(row["example_inputs"])
     rlabel, rvalue = parse_result(row["example_result"])
-    img = cartoon_bg(seed=100 + i, mood="burst")
+    img = cartoon_bg(seed=100 + i, mood="burst", theme=theme)
     d = ImageDraw.Draw(img)
     draw_header(img, d)
 
