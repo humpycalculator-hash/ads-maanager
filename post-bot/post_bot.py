@@ -669,7 +669,54 @@ def activity_post(i, reveal=False):
     return img, cap
 
 
+# ============================================================ SITE STYLE (light blue and white, like the website)
+SITE_STYLE = True
+
+
+def make_site_style(post_type, index):
+    import site_style as ss
+    if post_type == "site":
+        return ss.site_post(seed=7), site_card_caption()
+    if post_type in ("calc", "guess"):
+        rows = calc_rows()
+        row = rows[index % len(rows)]
+        items = parse_inputs(row["example_inputs"])
+        rlabel, rvalue = parse_result(row["example_result"])
+        formula = (row.get("formula") or "").replace("|", "  ").strip()
+        link = calc_page_url(row)
+        img = ss.calc_post(row, items, rlabel, rvalue, formula, link, reveal=(post_type == "calc"), seed=100 + index)
+        if post_type == "calc":
+            cap = (f"{row['name']}: {row.get('description', '').rstrip('.')}.\n\nExample:\n"
+                   + "\n".join(f"{k}: {v}" for k, v in items) + f"\n{rlabel}: {rvalue}\n\n"
+                   f"See every step at {link}\n\n{hashtags_for(row)}")
+        else:
+            cap = (f"Can you guess the answer? {row['name']} example:\n"
+                   + "\n".join(f"{k}: {v}" for k, v in items)
+                   + f"\n\nType your guess in the comments. Check it at {link}\n\n{hashtags_for(row)}")
+        return img, cap
+    if post_type in ("activity", "activity_answer"):
+        prob, ans, label = activity_problem(index)
+        shown = f"{ans:,}" if float(ans).is_integer() else f"{ans:,.2f}"
+        img = ss.activity(prob.replace(" = ?", " = ?"), shown, label, reveal=(post_type == "activity_answer"), seed=300 + index)
+        if post_type == "activity_answer":
+            cap = f"Answer: {prob.replace(' = ?', '')} = {shown}.\n\nSee the steps at {FACTS['url_full']}\n\n#mathactivity #math #education"
+        else:
+            cap = f"Activity time! {prob}\n\nType your answer in the comments. Check it at {FACTS['url_full']}\n\n#mathchallenge #math #education"
+        return img, cap
+    return None
+
+
+def site_card_caption():
+    return ("ONE site. SIX subjects. Free calculators with every step shown:\n"
+            "Math, Physics, Chemistry, Finance, Health and Converters.\n\n"
+            f"Try them now: {FACTS['url_full']}\n\n#calculator #education #learnonline #math #physics #finance")
+
+
 def make(post_type, index):
+    if SITE_STYLE:
+        out = make_site_style(post_type, index)
+        if out is not None:
+            return out
     if post_type == "intro":
         img, cap = post_intro()
     elif post_type == "reasons":
