@@ -1,0 +1,11 @@
+Gravitational Force Calculator: Finds the gravitational force between two masses.
+
+Example:
+Mass 1: 5.972e24 kg (Earth)
+Mass 2: 1 kg
+Distance: 6.371e6 m
+Gravitational force: 9.82 N
+
+See every step at https://humpycalculator.com/calculators/physics/
+
+#calculator #learnonline #education #physics #humpycalculator
