@@ -316,6 +316,20 @@ def calc_page_url(row):
     return u if u.startswith("http") else FACTS["url_full"].rstrip("/") + "/" + u.lstrip("/")
 
 
+def _outlined_text(d, xy, text, f, fill, stroke=INK_RGB, sw=6, anchor="la"):
+    d.text(xy, text, font=f, fill=fill, stroke_width=sw, stroke_fill=stroke, anchor=anchor)
+
+
+def _sticker(img, cx, cy, r, text_top, text_bottom, fill):
+    """Rotated circular 'FREE' style sticker, like a cartoon badge."""
+    S = Image.new("RGBA", (r * 2 + 40, r * 2 + 40), (0, 0, 0, 0))
+    sd = ImageDraw.Draw(S)
+    sd.ellipse((20, 20, 20 + r * 2, 20 + r * 2), fill=fill, outline=INK_RGB, width=8)
+    sd.text((20 + r, 20 + r), text_top, font=font(42), fill=INK_RGB, anchor="mm")
+    S = S.rotate(12, resample=Image.BICUBIC, expand=True)
+    img.alpha_composite(S, (int(cx - S.width / 2), int(cy - S.height / 2)))
+
+
 def post_calc(i, reveal=True):
     rows = calc_rows()
     if not rows:
@@ -327,38 +341,53 @@ def post_calc(i, reveal=True):
     img = cartoon_bg(seed=100 + i, mood="burst")
     d = ImageDraw.Draw(img)
     draw_header(img, d)
-    # category pill + calculator name
+
+    # category pill with a hard shadow, like the site's buttons
     cat = (row.get("category") or "Calculator").upper()
-    tw = d.textlength(cat, font=font(40)) + 60
-    d.rounded_rectangle((90, 268, 90 + tw, 326), radius=29, fill=colour)
-    d.text((90 + tw / 2, 297), cat, font=font(40), fill=INK, anchor="mm")
-    nf = font(64 if len(row["name"]) < 24 else 54)
-    d.text((90, 350), row["name"], font=nf, fill=WHITE, anchor="la")
-    # white card with the inputs
-    card_top, card_bot = 470, 1080
-    d.rounded_rectangle((70, card_top, W - 70, card_bot), radius=50, fill=WHITE, outline=INK, width=6)
-    ry = card_bot - 150                                  # result box top
-    gap = min(150, (ry - card_top - 50) / max(1, len(items)))   # spread inputs over the free space
-    vsize = 52 if len(items) <= 2 else 44
-    y = card_top + 36
+    f_cat = font(40)
+    tw = d.textlength(cat, font=f_cat) + 70
+    d.rounded_rectangle((96, 276, 96 + tw + 8, 340 + 8), radius=32, fill=INK_RGB)
+    d.rounded_rectangle((90, 268, 90 + tw, 332), radius=32, fill=colour, outline=INK_RGB, width=6)
+    d.text((90 + tw / 2, 300), cat, font=f_cat, fill=INK_RGB, anchor="mm")
+
+    # calculator name, outlined for a cartoon title look
+    name = row["name"]
+    nf = font(74 if len(name) <= 18 else 62 if len(name) <= 24 else 52)
+    _outlined_text(d, (90, 368), name, nf, WHITE, stroke=INK_RGB, sw=7)
+
+    # hard-shadow card
+    top, bot = 540, 1090
+    d.rounded_rectangle((90, top + 14, W - 60, bot + 14), radius=56, fill=INK_RGB)
+    d.rounded_rectangle((80, top, W - 70, bot), radius=56, fill=WHITE, outline=INK_RGB, width=8)
+
+    # inputs as coloured rows
+    ry = bot - 232
+    gap = min(150, (ry - top - 40) / max(1, len(items)))
+    y = top + 40
     for k, v in items:
-        d.text((120, y), k, font=font(34, bold=False), fill=(90, 96, 120), anchor="la")
-        d.text((120, y + 42), trim_text(v, 26), font=font(vsize), fill=INK, anchor="la")
+        d.ellipse((120, y + 12, 146, y + 38), fill=colour, outline=INK_RGB, width=4)
+        d.text((165, y), k.upper(), font=font(28), fill=(90, 96, 120), anchor="la")
+        d.text((165, y + 38), trim_text(v, 24), font=font(54 if len(items) <= 2 else 46), fill=INK, anchor="la")
         y += gap
-    # result box
+
+    # result: glowing badge (or a question mark when guessing)
     if reveal:
-        d.rounded_rectangle((110, ry, W - 110, ry + 118), radius=34, fill=(217, 251, 230), outline=(34, 197, 94), width=5)
-        d.text((150, ry + 16), rlabel, font=font(32, bold=False), fill=(20, 83, 45), anchor="la")
-        d.text((150, ry + 52), rvalue, font=font(50), fill=(20, 83, 45), anchor="la")
+        d.rounded_rectangle((120, ry + 6, W - 120, ry + 176), radius=40, fill=(34, 197, 94), outline=INK_RGB, width=7)
+        d.text((W / 2, ry + 40), rlabel.upper(), font=font(30), fill=WHITE, anchor="mm")
+        _outlined_text(d, (W / 2, ry + 110), rvalue, font(66 if len(rvalue) <= 12 else 50), WHITE, stroke=(20, 83, 45), sw=5, anchor="mm")
     else:
-        d.rounded_rectangle((110, ry, W - 110, ry + 118), radius=34, fill=(255, 243, 196), outline=GOLD, width=5)
-        d.text((W / 2, ry + 59), "What is the answer?", font=font(46), fill=INK, anchor="mm")
+        d.rounded_rectangle((120, ry + 6, W - 120, ry + 176), radius=40, fill=GOLD, outline=INK_RGB, width=7)
+        d.text((W / 2, ry + 50), "WHAT IS THE ANSWER?", font=font(38), fill=INK_RGB, anchor="mm")
+        d.text((W / 2, ry + 118), "?", font=font(78), fill=INK_RGB, anchor="mm")
+
+    # FREE sticker on the card corner
+    _sticker(img, 940, 520, 84, "FREE", "", GOLD)
+
     # formula strip
     formula = (row.get("formula") or "").replace("|", "  ").strip()
     if formula:
-        fl = trim_text(formula, 60)
-        d.rounded_rectangle((70, 1100, W - 70, 1150), radius=25, fill=INK)
-        d.text((W / 2, 1125), fl, font=font(30, bold=False), fill=WHITE, anchor="mm")
+        d.rounded_rectangle((90, 1108, W - 90, 1158), radius=25, fill=INK_RGB)
+        d.text((W / 2, 1133), trim_text(formula, 58), font=font(30, bold=False), fill=WHITE, anchor="mm")
     draw_footer(d)
     link = calc_page_url(row)
     if reveal:
