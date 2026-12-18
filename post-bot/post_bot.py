@@ -576,6 +576,99 @@ def hashtags_for(row):
     return " ".join(base + [f"#{FACTS['site_name'].replace(' ', '').lower()}"])
 
 
+# ============================================================ TWO FEATURE POSTS
+import random as _rand
+
+
+def site_card_post():
+    """ONE post that tells people what the website is: all six categories, each with its own mini object."""
+    theme_for = {"Math": "Math", "Physics": "Physics", "Chemistry": "Chemistry",
+                 "Finance": "Finance", "Health": "Health", "Converters": "Conversion"}
+    img = cartoon_bg(seed=7, mood="burst", theme=THEMES["Math"])
+    d = ImageDraw.Draw(img)
+    draw_header(img, d)
+    d.text((W / 2, 300), "ONE SITE. SIX SUBJECTS.", font=font(64), fill=WHITE, anchor="mt", stroke_width=5, stroke_fill=INK_RGB)
+    d.text((W / 2, 378), "Free calculators with every step shown", font=font(40, bold=False), fill=GOLD, anchor="mt")
+    tiles = FACTS["categories"]
+    tw, th, gap = 300, 250, 24
+    x0 = (W - (3 * tw + 2 * gap)) // 2
+    for idx, c in enumerate(tiles):
+        col, row = idx % 3, idx // 3
+        x = x0 + col * (tw + gap)
+        y = 460 + row * (th + gap)
+        key = theme_for.get(c["name"], "Math")
+        theme = THEMES[{"Converters": "Conversion"}.get(c["name"], c["name"])]
+        d.rounded_rectangle((x + 8, y + 10, x + tw + 8, y + th + 10), radius=38, fill=INK_RGB)
+        d.rounded_rectangle((x, y, x + tw, y + th), radius=38, fill=theme["top"], outline=INK_RGB, width=7)
+        prop = cartoon_prop(theme["prop"], theme["accent"], scale=0.5)
+        img.alpha_composite(prop, (int(x + tw / 2 - prop.width / 2), y + 12))
+        d.text((x + tw / 2, y + 190), c["name"].upper(), font=font(40), fill=WHITE, anchor="mt", stroke_width=4, stroke_fill=INK_RGB)
+        d.text((x + tw / 2, y + 240), c["detail"].split(",")[0], font=font(24, bold=False), fill=WHITE, anchor="mt")
+    d.rounded_rectangle((90, 1030, W - 90, 1150), radius=40, fill=WHITE, outline=INK_RGB, width=7)
+    d.text((W / 2, 1058), "Every answer shows the formula", font=font(38), fill=INK_RGB, anchor="mt")
+    d.text((W / 2, 1104), "and a step-by-step solution", font=font(38), fill=INK_RGB, anchor="mt")
+    draw_footer(d)
+    cap = ("ONE site. SIX subjects. Free calculators with every step shown:\n"
+           "Math, Physics, Chemistry, Finance, Health and Converters.\n\n"
+           f"Try them now: {FACTS['url_full']}\n\n#calculator #education #learnonline #math #physics #finance")
+    return img, cap
+
+
+ACTIVITY_KINDS = ["subtraction", "division", "multiplication", "percent", "addition"]
+
+
+def activity_problem(i):
+    """Builds a maths activity from a seeded random generator and computes the answer in code."""
+    r = _rand.Random(5000 + i)
+    kind = ACTIVITY_KINDS[i % len(ACTIVITY_KINDS)]
+    if kind == "subtraction":
+        a, b = r.randint(300, 900), r.randint(120, 280)
+        return f"{a} - {b} = ?", a - b, "Subtraction"
+    if kind == "addition":
+        a, b = r.randint(150, 700), r.randint(150, 700)
+        return f"{a} + {b} = ?", a + b, "Addition"
+    if kind == "division":
+        b, q = r.randint(3, 12), r.randint(4, 30)
+        return f"{b * q} ÷ {b} = ?", q, "Division"
+    if kind == "multiplication":
+        a, b = r.randint(6, 25), r.randint(3, 12)
+        return f"{a} × {b} = ?", a * b, "Multiplication"
+    pct = r.choice([10, 15, 20, 25, 50])
+    base = r.choice([80, 120, 200, 240, 400])
+    return f"What is {pct}% of {base}?", round(base * pct / 100, 2), "Percentage"
+
+
+def activity_post(i, reveal=False):
+    prob, ans, label = activity_problem(i)
+    shown = f"{ans:,}" if float(ans).is_integer() else f"{ans:,.2f}"
+    theme = THEMES[["Math", "Math", "Finance", "Math", "Physics"][i % 5]]
+    img = cartoon_bg(seed=300 + i, mood="burst", theme=theme)
+    add_theme_mascot(img, theme)
+    d = ImageDraw.Draw(img)
+    draw_header(img, d)
+    d.text((90, 330), "ACTIVITY TIME!", font=font(78), fill=GOLD, anchor="la", stroke_width=6, stroke_fill=INK_RGB)
+    d.text((90, 420), label + " challenge", font=font(40, bold=False), fill=WHITE, anchor="la")
+    d.rounded_rectangle((100, 508, W - 40, 1000), radius=56, fill=INK_RGB)
+    d.rounded_rectangle((90, 500, W - 60, 992), radius=56, fill=WHITE, outline=INK_RGB, width=8)
+    d.text((W / 2 - 15, 620), prob, font=font(120 if len(prob) <= 12 else 84), fill=INK, anchor="mm")
+    if reveal:
+        d.rounded_rectangle((180, 800, W - 180, 940), radius=40, fill=(34, 197, 94), outline=INK_RGB, width=7)
+        d.text((W / 2, 870), f"= {shown}", font=font(88), fill=WHITE, anchor="mm", stroke_width=5, stroke_fill=(20, 83, 45))
+    else:
+        d.rounded_rectangle((180, 800, W - 180, 940), radius=40, fill=GOLD, outline=INK_RGB, width=7)
+        d.text((W / 2, 870), "Type your answer below!", font=font(44), fill=INK_RGB, anchor="mm")
+    d.rounded_rectangle((90, 1030, W - 90, 1150), radius=40, fill=INK_RGB)
+    d.text((W / 2, 1090), "Check the steps at " + FACTS["url_short"], font=font(40), fill=WHITE, anchor="mm")
+    draw_footer(d)
+    if reveal:
+        cap = (f"Answer: {prob.replace(' = ?', '')} = {shown}.\n\n"
+               f"See how it's solved step by step at {FACTS['url_full']}\n\n#mathactivity #math #education #learnonline")
+    else:
+        cap = (f"Activity time! {prob}\n\nType your answer in the comments. "
+               f"Check it at {FACTS['url_full']}\n\n#mathchallenge #math #education #learnonline")
+    return img, cap
+
+
 def make(post_type, index):
     if post_type == "intro":
         img, cap = post_intro()
@@ -591,12 +684,18 @@ def make(post_type, index):
         img, cap = post_calc(index, reveal=True)
     elif post_type == "guess":
         img, cap = post_calc(index, reveal=False)
+    elif post_type == "site":
+        img, cap = site_card_post()
+    elif post_type == "activity":
+        img, cap = activity_post(index, reveal=False)
+    elif post_type == "activity_answer":
+        img, cap = activity_post(index, reveal=True)
     else:
         raise SystemExit(f"unknown type {post_type}")
     return img, cap
 
 
-ROTATION = ["calc", "intro", "guess", "reasons", "calc", "category", "answer", "guess", "calc", "challenge"]
+ROTATION = ["site", "calc", "activity", "guess", "reasons", "calc", "category", "activity_answer", "guess", "calc"]
 
 
 def pick_for_today():
