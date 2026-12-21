@@ -1,0 +1,9 @@
+Free Fall Calculator: Finds speed and distance of a falling object.
+
+Example:
+Fall time: 3 s
+Final speed: 29.42 m/s
+
+See every step at https://humpycalculator.com/calculators/physics/
+
+#calculator #learnonline #education #physics #humpycalculator
